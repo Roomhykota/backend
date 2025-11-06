@@ -1,0 +1,7 @@
+-- AlterTable
+ALTER TABLE "properties" ADD COLUMN     "balconyCount" INTEGER DEFAULT 0,
+ADD COLUMN     "balconyRent" DOUBLE PRECISION DEFAULT 0,
+ADD COLUMN     "doubleBedCount" INTEGER DEFAULT 0,
+ADD COLUMN     "doubleBedRent" DOUBLE PRECISION DEFAULT 0,
+ADD COLUMN     "singleBedCount" INTEGER DEFAULT 0,
+ADD COLUMN     "singleBedRent" DOUBLE PRECISION DEFAULT 0;

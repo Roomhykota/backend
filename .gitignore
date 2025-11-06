@@ -1,0 +1,13 @@
+node_modules/
+
+.env
+.vercel
+
+/extra
+/uploads
+Dockerfile
+docker-compose.yml
+.cursor
+.env.local
+.env.production
+bash.exe.stackdump

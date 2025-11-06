@@ -1,0 +1,896 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  firstName String
+  lastName  String?
+  email     String     @unique
+  phone     String?
+  password  String? // Optional since not all user types need password
+  address   String?
+  area      Location?  @relation("UserArea", fields: [areaId], references: [id])
+  areaId    String?
+  city      Location?  @relation("UserCity", fields: [cityId], references: [id])
+  cityId    String?
+  state     String?
+  country   String?
+  zipCode   String?
+  image     Picture?   @relation("UserImage", fields: [imageId], references: [id])
+  imageId   String?
+  role      Role       @relation(fields: [roleId], references: [id])
+  roleId    String
+  status    UserStatus @default(ACTIVE)
+
+  // Common timestamps
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  // Common profile fields
+
+  // Property Owner specific fields
+  nationality String?
+  ifsc        String?
+  accountNo   String?
+  bankName    String?
+  branchName  String?
+
+  // Property related
+  ownedProperties  Property[] @relation("OwnerProperties")
+  rentedProperty   Property?  @relation("TenantProperty", fields: [rentedPropertyId], references: [id])
+  rentedPropertyId String?    @unique
+
+  // Potential Tenant specific fields
+  potentialTenantId String?
+  potentialTenant   User?   @relation("PotentialTenant", fields: [potentialTenantId], references: [id])
+
+  // Tenant specific fields
+  tenantStartDate DateTime?
+  tenantEndDate   DateTime?
+  payments        Payment[] @relation("TenantPayments")
+
+  // Customer specific fields
+  gender                       Gender?
+  dateOfBirth                  DateTime?
+  emergencyContactName         String?
+  emergencyContactPhone        String?
+  emergencyContactRelationship String?
+  permanentAddress             String?
+  currentProof                 String?
+  profession                   String?
+  stayDuration                 String?
+  roomPreference               String?
+  specialRequirements          String?
+
+  // Admin/Dashboard specific fields
+  isVerified          Boolean              @default(false)
+  isPhoneVerified     Boolean              @default(false)
+  isDisabled          Boolean              @default(false)
+  description         String?
+  schedule            String?
+  referralCode        String?
+  refreshTokens       UserRefreshToken[]   @relation("UserRefreshTokens")
+  passwordResetTokens PasswordResetToken[] @relation("UserPasswordResetTokens")
+  location            Location?            @relation("UserLocation", fields: [locationId], references: [id])
+  locationId          String?
+
+  // Document relations
+  panCard        Picture?      @relation("UserPanCard", fields: [panCardId], references: [id])
+  adharCard      Picture?      @relation("UserAdharCard", fields: [adharCardId], references: [id])
+  // Room relations
+  rooms          Room[]        @relation("RoomTenants")
+  roomTenants    RoomTenants[]
+  panCardId      String?
+  adharCardId    String?
+  ownerVisitors  Visitor[]     @relation("OwnerVisitors")
+  tenantVisitors Visitor[]     @relation("TenantVisitors")
+
+  // New relations
+  quoteRequests      QuoteRequest[]     @relation("TenantQuoteRequests")
+  quoteResponses     QuoteResponse[]    @relation("OwnerQuoteResponses")
+  notifications      Notification[]
+  sentMessages       Message[]          @relation("SentMessages")
+  receivedMessages   Message[]          @relation("ReceivedMessages")
+  ownerChatRooms     ChatRoom[]         @relation("OwnerChatRooms")
+  tenantChatRooms    ChatRoom[]         @relation("TenantChatRooms")
+  tenantTransactions Transaction[]      @relation("TenantTransactions")
+  ownerTransactions  Transaction[]      @relation("OwnerTransactions")
+  potentialTenants   User[]             @relation("PotentialTenant")
+  bookings           Booking[]          @relation("UserBookings")
+  Review             Review[]
+  collections        Collection[]       @relation("UserCollections")
+  favoriteProperties FavoriteProperty[] @relation("UserFavoriteProperties")
+
+  @@index([email, phone])
+  @@map("users")
+}
+
+enum UserRole {
+  PROPERTY_OWNER
+  TENANT
+  CUSTOMER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  PENDING
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+model UserRefreshToken {
+  id          String   @id @default(cuid())
+  token       String
+  blacklisted Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  expiresAt   DateTime @default(dbgenerated("(now() + '5 days'::interval)"))
+
+  User   User?   @relation("UserRefreshTokens", fields: [userId], references: [id])
+  userId String?
+
+  @@map("user_refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation("UserPasswordResetTokens", fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @default(dbgenerated("(now() + '15 minutes'::interval)"))
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("password_reset_tokens")
+}
+
+model Amenity {
+  id         String     @id @default(cuid())
+  name       String     @unique
+  value      String?
+  provider   String?
+  properties Property[]
+  createdAt  DateTime   @default(now())
+
+  @@map("amenities")
+}
+
+model Property {
+  id                           String               @id @default(cuid())
+  name                         String
+  address                      String
+  description                  String
+  region                       String
+  city                         Location?            @relation("PropertyCity", fields: [cityId], references: [id])
+  cityId                       String?
+  area                         Location?            @relation("PropertyArea", fields: [areaId], references: [id])
+  areaId                       String?
+  pricePerWithoutDiscount      Float?
+  pricePerWithDiscount         Float?
+  country                      String
+  zipCode                      String
+  size                         String
+  type                         String
+  gender                       String?
+  numberOfRooms                String
+  furnishing                   FurnishingType?
+  legalDocumentAvailability    String
+  thumbnail                    Picture?             @relation("PropertyThumbnail", fields: [thumbnailId], references: [id])
+  thumbnailId                  String?
+  images                       Picture[]            @relation("PropertyImages")
+  slug                         String               @unique
+  roomhyId                     String?
+  amenities                    Amenity[]
+  status                       PropertyStatus?      @default(PENDING)
+  createdAt                    DateTime             @default(now())
+  updatedAt                    DateTime             @updatedAt
+  deletedAt                    DateTime?
+  maintenanceRequests          MaintenanceRequest[] @relation("PropertyMaintenanceRequests")
+  payments                     Payment[]            @relation("Payment")
+  ownerId                      String // Foreign key for the owner
+  owners                       User                 @relation("OwnerProperties", fields: [ownerId], references: [id]) // Link to User
+  tenant                       User?                @relation("TenantProperty")
+  rooms                        Room[]
+  roomTenants                  RoomTenants[]
+  latitude                     String?
+  longitude                    String?
+  visitors                     Visitor[]
+  QuoteRequest                 QuoteRequest?        @relation(fields: [quoteRequestId], references: [id])
+  quoteRequestId               String?
+  ChatRoom                     ChatRoom[]
+  bookings                     Booking[]            @relation("PropertyBookings")
+  propertyRoomTypes            PropertyRoomType[]
+  reviews                      Review[]
+  collections                  Collection[]         @relation("PropertyCollections")
+  favoriteProperties           FavoriteProperty[]   @relation("PropertyFavorites")
+  singleBedCount               Int?                 @default(0)
+  doubleBedCount               Int?                 @default(0)
+  balconyCount                 Int?                 @default(0)
+  singleBedRentWithDiscount    Float?               @default(0)
+  singleBedRentWithoutDiscount Float?               @default(0)
+  doubleBedRentWithDiscount    Float?               @default(0)
+  doubleBedRentWithoutDiscount Float?               @default(0)
+  balconyRentWithDiscount      Float?               @default(0)
+  balconyRentWithoutDiscount   Float?               @default(0)
+  isVerified                   Boolean              @default(false)
+
+  // New relations
+  nearbyPlaces   NearbyPlace[]
+  roomTypeImages PropertyRoomTypeImage[]
+
+  @@index([slug])
+  @@map("properties")
+}
+
+model Payment {
+  id               String         @id @default(cuid())
+  propertyId       String
+  property         Property?      @relation("Payment", fields: [propertyId], references: [id])
+  amount           Float
+  transactionId    String?
+  status           PaymentStatus? @default(DUE)
+  modeOfPayment    PaymentMode?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  deletedAt        DateTime?
+  paymentRecipt    Picture?       @relation("PaymentReceipt", fields: [paymentReceiptId], references: [id])
+  paymentReceiptId String?
+  User             User?          @relation("TenantPayments", fields: [userId], references: [id])
+  userId           String?
+  paymentType      PaymentType?   @default(MONTHLY)
+  rentMonth        RentMonth?
+
+  @@map("payments")
+}
+
+enum RentMonth {
+  JANUARY
+  FEBRUARY
+  MARCH
+  APRIL
+  MAY
+  JUNE
+  JULY
+  AUGUST
+  SEPTEMBER
+  OCTOBER
+  NOVEMBER
+  DECEMBER
+}
+
+enum PaymentType {
+  MONTHLY
+  INITIAL_BOOKING
+  DEPOSIT
+  SECURITY_DEPOSIT
+  OTHER
+}
+
+model MaintenanceRequest {
+  id              String                         @id @default(cuid())
+  title           String
+  reason          String
+  acceptingStatus MaintenanceAdminStatus?        @default(PENDING)
+  requestStatus   MaintenanceFieldManagerStatus? @default(PENDING)
+  createdAt       DateTime                       @default(now())
+  updatedAt       DateTime                       @updatedAt
+  deletedAt       DateTime?
+  property        Property                       @relation("PropertyMaintenanceRequests", fields: [propertyId], references: [id])
+  propertyId      String
+  userId          String?
+
+  @@map("maintenance_requests")
+}
+
+model Picture {
+  id           String    @id @default(cuid())
+  assetId      String?
+  publicId     String?
+  secureUrl    String
+  format       String?
+  width        Int?
+  height       Int?
+  resourceType String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  propertyThumbnails Property[] @relation("PropertyThumbnail")
+  propertyImages     Property[] @relation("PropertyImages")
+
+  Payment Payment[] @relation("PaymentReceipt")
+
+  userImages    User[]     @relation("UserImage")
+  userPanCard   User[]     @relation("UserPanCard")
+  userAdharCard User[]     @relation("UserAdharCard")
+  Location1     Location[] @relation("LocationImage1")
+  Location2     Location[] @relation("LocationImage2")
+
+  // New relations
+  roomTypeImages PropertyRoomTypeImage[]
+
+  @@map("pictures")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String? // Added for better role documentation
+  permissions String[] // Array of permission names
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  isActive    Boolean  @default(true) // Soft delete support
+  users       User[] // Uncomment and define User model as needed
+
+  @@index([name])
+  @@map("roles")
+}
+
+model Location {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  slug        String
+  image       Picture?     @relation("LocationImage1", fields: [imageId], references: [id])
+  image2      Picture?     @relation("LocationImage2", fields: [image2Id], references: [id])
+  showInHome  Boolean      @default(false)
+  imageId     String?
+  image2Id    String?
+  type        LocationType
+  description String?
+  state       String?
+  country     String?
+  zipCode     String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  // Self-referential relationship
+  parentId       String?
+  parent         Location?  @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children       Location[] @relation("LocationHierarchy")
+  status         Boolean    @default(true)
+  propertyAreas  Property[] @relation("PropertyArea")
+  propertyCities Property[] @relation("PropertyCity")
+  UserCity       User[]     @relation("UserCity")
+  UserArea       User[]     @relation("UserArea")
+  User           User[]     @relation("UserLocation")
+
+  @@unique([name, parentId, type])
+}
+
+enum LocationType {
+  CITY
+  AREA
+  LOCALITY
+  COLONY
+}
+
+enum PropertyStatus {
+  ACTIVATED
+  DEACTIVATED
+  APPROVED
+  REJECTED
+  DISABLED
+  PENDING
+}
+
+enum FurnishingType {
+  FULLY_FURNISHED
+  SEMI_FURNISHED
+  UNFURNISHED
+}
+
+enum PictureCategory {
+  PROPERTY_THUMBNAIL
+  PROPERTY_IMAGE
+  UTILITY_BILL
+  ADHAR_CARD
+  TAX_RECEIPT
+  PAN_CARD
+  PAYMENT_RECEIPT
+  PROFILE_PICTURE
+}
+
+enum MaintenanceAdminStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum MaintenanceFieldManagerStatus {
+  PENDING
+  RESOLVED
+  IN_PROGRESS
+}
+
+enum TenantStatus {
+  ACTIVE
+  INACTIVE
+  PENDING
+  LEFT
+}
+
+enum ClientStatus {
+  ACTIVED
+  DISABLED
+}
+
+enum DocumentType {
+  UTILITY_BILL
+  ADHAR_CARD
+  TAX_RECEIPT
+  PAN_CARD
+}
+
+enum PaymentStatus {
+  PAID
+  DUE
+}
+
+enum PaymentMode {
+  ONLINE
+  CASH
+}
+
+model Room {
+  id                 String              @id @default(cuid())
+  propertyId         String
+  roomNumber         String
+  floor              Int?
+  type               RoomType
+  status             RoomStatus          @default(VACANT)
+  capacity           Int?
+  area               Float?
+  rent               Float
+  amenities          String[]
+  description        String?
+  isAvailable        Boolean             @default(true)
+  maintenanceStatus  MaintenanceStatus   @default(NONE)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  property           Property            @relation(fields: [propertyId], references: [id])
+  roomTenants        RoomTenants[]
+  maintenanceRecords MaintenanceRecord[]
+  tenants            User[]              @relation("RoomTenants")
+
+  @@unique([propertyId, roomNumber])
+}
+
+model RoomTenants {
+  id            String          @id @default(cuid())
+  tenantId      String
+  roomId        String
+  propertyId    String
+  startDate     DateTime
+  endDate       DateTime?
+  status        OccupancyStatus @default(ACTIVE)
+  rentAmount    Float
+  depositAmount Float
+  checkInNotes  String?
+  checkOutNotes String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  tenant        User            @relation(fields: [tenantId], references: [id])
+  room          Room            @relation(fields: [roomId], references: [id])
+  property      Property        @relation(fields: [propertyId], references: [id])
+}
+
+model MaintenanceRecord {
+  id          String            @id @default(cuid())
+  roomId      String
+  description String
+  status      MaintenanceStatus
+  startDate   DateTime
+  endDate     DateTime?
+  cost        Float?
+  notes       String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  room        Room              @relation(fields: [roomId], references: [id])
+}
+
+enum RoomType {
+  SINGLE
+  DOUBLE
+  BALCONY
+  TRIPLE
+  QUADRUPLE
+  OTHER
+  SUITE
+}
+
+enum RoomStatus {
+  VACANT
+  OCCUPIED
+  MAINTENANCE
+  RESERVED
+}
+
+enum MaintenanceStatus {
+  NONE
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum OccupancyStatus {
+  ACTIVE
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model Enquiry {
+  id          String   @id @default(cuid())
+  name        String
+  email       String?
+  query       String
+  contact     String
+  countryCode String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("enquiries")
+}
+
+model Query {
+  id          String   @id @default(cuid())
+  name        String
+  email       String?
+  query       String?
+  address     String?
+  contact     String
+  countryCode String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("queries")
+}
+
+model Visitor {
+  id                  String    @id @default(cuid())
+  ownerId             String
+  owner               User      @relation("OwnerVisitors", fields: [ownerId], references: [id])
+  tenantId            String
+  tenant              User      @relation("TenantVisitors", fields: [tenantId], references: [id])
+  propertyId          String?
+  property            Property? @relation(fields: [propertyId], references: [id])
+  date                DateTime
+  time                String    @map("time")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  visitorName         String?
+  visitorContact      String?
+  getUpdateOnWhatsapp Boolean   @default(false)
+  termsAccepted       Boolean   @default(false)
+
+  @@map("visitors")
+}
+
+model QuoteRequest {
+  id            String          @id @default(cuid())
+  tenantId      String
+  tenant        User            @relation("TenantQuoteRequests", fields: [tenantId], references: [id])
+  message       String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  responses     QuoteResponse[]
+  notifications Notification[]
+  chatRooms     ChatRoom[]
+  properties    Property[]
+  dealDone      Boolean         @default(false)
+
+  @@map("quote_requests")
+}
+
+model QuoteResponse {
+  id             String         @id @default(cuid())
+  quoteRequestId String
+  quoteRequest   QuoteRequest   @relation(fields: [quoteRequestId], references: [id])
+  ownerId        String
+  owner          User           @relation("OwnerQuoteResponses", fields: [ownerId], references: [id])
+  status         ResponseStatus @default(PENDING)
+  message        String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  chatRoom       ChatRoom?
+
+  @@map("quote_responses")
+}
+
+model ChatRoom {
+  id              String        @id @default(cuid())
+  quoteRequestId  String
+  quoteRequest    QuoteRequest  @relation(fields: [quoteRequestId], references: [id])
+  quoteResponseId String        @unique
+  quoteResponse   QuoteResponse @relation(fields: [quoteResponseId], references: [id])
+  messages        Message[]
+  ownerId         String
+  owner           User          @relation("OwnerChatRooms", fields: [ownerId], references: [id])
+  tenantId        String
+  tenant          User          @relation("TenantChatRooms", fields: [tenantId], references: [id])
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  Transaction     Transaction[]
+  propertyId      String?
+  property        Property?     @relation(fields: [propertyId], references: [id])
+
+  @@map("chat_rooms")
+}
+
+model Message {
+  id         String       @id @default(cuid())
+  content    String
+  type       MessageType?
+  senderId   String
+  sender     User         @relation("SentMessages", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User         @relation("ReceivedMessages", fields: [receiverId], references: [id])
+  chatRoomId String
+  chatRoom   ChatRoom     @relation(fields: [chatRoomId], references: [id])
+  isRead     Boolean      @default(false)
+  mid        String?      @map("mid")
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@map("messages")
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     User     @relation(fields: [tenantId], references: [id])
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id])
+  rating     Int      @default(0)
+  review     String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("reviews")
+}
+
+model Collection {
+  id         String             @id @default(cuid())
+  title      String
+  subtitle   String?
+  properties Property[]         @relation("PropertyCollections")
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  createdBy  String
+  creator    User               @relation("UserCollections", fields: [createdBy], references: [id])
+  status     CollectionStatus   @default(DRAFT)
+  showOnHome Boolean            @default(false)
+  order      Int                @default(0)
+  category   CollectionCategory @default(GENERAL)
+
+  @@map("collections")
+}
+
+enum CollectionCategory {
+  GENERAL
+  CITY
+}
+
+enum CollectionStatus {
+  ACTIVE
+  DRAFT
+  ARCHIVED
+}
+
+enum MessageType {
+  TEXT
+  PAYMENT
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+}
+
+model Notification {
+  id             String           @id @default(cuid())
+  userId         String
+  user           User             @relation(fields: [userId], references: [id])
+  type           NotificationType
+  title          String
+  message        String
+  isRead         Boolean          @default(false)
+  quoteRequestId String?
+  quoteRequest   QuoteRequest?    @relation(fields: [quoteRequestId], references: [id])
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  dealDone       Boolean          @default(false)
+
+  @@map("notifications")
+}
+
+enum QuoteStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum ResponseStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum NotificationType {
+  QUOTE_REQUEST
+  QUOTE_RESPONSE
+  CHAT_MESSAGE
+  SYSTEM
+}
+
+model Transaction {
+  id             String    @id @default(cuid())
+  mihpayid       String    @unique
+  bankRefNum     String?   @map("bank_ref_num")
+  amount         Decimal
+  txnId          String    @map("txn_id")
+  productInfo    String    @map("product_info")
+  firstName      String    @map("first_name")
+  bankCode       String?   @map("bank_code")
+  paymentSource  String    @map("payment_source")
+  cardType       String?   @map("card_type")
+  netAmountDebit Decimal   @map("net_amount_debit")
+  disc           Decimal   @default(0)
+  paymentMode    String    @map("payment_mode")
+  pgType         String    @map("pg_type")
+  cardNo         String?   @map("card_no")
+  status         String
+  errorMessage   String?   @map("error_message")
+  errorCode      String?   @map("error_code")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  tenantId       String
+  tenant         User      @relation("TenantTransactions", fields: [tenantId], references: [id])
+  ownerId        String
+  owner          User      @relation("OwnerTransactions", fields: [ownerId], references: [id])
+  roomId         String?
+  room           ChatRoom? @relation(fields: [roomId], references: [id])
+  txnRoute       TxnRoute  @default(CHAT_PAGE)
+
+  txnType TxnType
+
+  @@map("transactions")
+}
+
+enum TxnRoute {
+  PRODUCT_PAGE
+  CHAT_PAGE
+}
+
+enum TxnType {
+  INITIAL_BOOKING
+  MONTHLY_RENT
+  DEPOSIT
+  SECURITY_DEPOSIT
+  OTHER
+  MONTHLY_RENT_REFUND
+  DEPOSIT_REFUND
+  SECURITY_DEPOSIT_REFUND
+  OTHER_REFUND
+}
+
+model TransactionMapping {
+  txnId          String   @id
+  tenantId       String
+  ownerId        String
+  roomId         String?
+  propertyId     String   @default("")
+  redirectUrl    String?
+  quoteRequestId String?
+  createdAt      DateTime @default(now())
+}
+
+model Booking {
+  id String @id @default(cuid())
+
+  // Tenant (User) Details 
+  tenantId      String // User who is booking
+  fullName      String
+  contactNumber String
+  email         String
+  idProof       String // "Aadhar", "PAN"
+  idNumber      String // Actual ID number
+
+  // Hostel (Property) Details
+  propertyId String // Which hostel is being booked
+  ownerId    String // Hostel owner's ID
+  roomType   String?
+  bedNumber  String?
+
+  // Booking Period
+  checkInDate  DateTime?
+  checkOutDate DateTime?
+  durationDays Int? // Auto-calculated later
+
+  // Payment & Status
+  totalAmount   Float?
+  paymentStatus String? @default("Pending") // "Paid", "Failed", "Refunded"
+  bookingStatus String? @default("Confirmed") // "Cancelled", "Completed"
+
+  // Timestamps
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   User     @relation("UserBookings", fields: [tenantId], references: [id])
+  property Property @relation("PropertyBookings", fields: [propertyId], references: [id])
+}
+
+model PaymentAmount {
+  id        String            @id @default(cuid())
+  amount    Float
+  type      PaymentAmountType
+  isActive  Boolean           @default(true)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@unique([type])
+  @@map("payment_amounts")
+}
+
+model FavoriteProperty {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     User     @relation("UserFavoriteProperties", fields: [tenantId], references: [id])
+  propertyId String
+  property   Property @relation("PropertyFavorites", fields: [propertyId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([tenantId, propertyId])
+  @@map("favorite_properties")
+}
+
+enum PaymentAmountType {
+  INITIAL_BOOKING_AMOUNT
+  MONTHLY_RENT_AMOUNT
+  DEPOSIT_AMOUNT
+  SECURITY_DEPOSIT_AMOUNT
+  OTHER_AMOUNT
+}
+
+enum PropertyRoomType {
+  SINGLE_BED
+  DOUBLE_BED
+  BALCONY
+}
+
+model NearbyPlace {
+  id         String   @id @default(cuid())
+  name       String
+  distance   Float
+  unit       String // "kilometers", "meters", etc.
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@map("nearby_places")
+}
+
+model PropertyRoomTypeImage {
+  id          String           @id @default(cuid())
+  propertyId  String
+  property    Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  roomType    PropertyRoomType
+  picture     Picture          @relation(fields: [pictureId], references: [id], onDelete: Cascade)
+  pictureId   String
+  isThumbnail Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([propertyId, roomType, pictureId])
+  @@map("property_room_type_images")
+}

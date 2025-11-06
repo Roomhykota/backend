@@ -1,0 +1,13 @@
+export { UserRepository } from "./user-repository.js";
+export { EmailVerificationRepository } from "./email-verification-repository.js";
+export { EnquiryRepository } from "./enquiry-repository.js";
+export { PropertyRepository } from "./property-repository.js";
+export { AmenityRepository } from "./amenity-repository.js";
+export { ServiceRepository } from "./service-repository.js";
+export { LocationRepository } from "./location-repository.js";
+export { RoomRepository } from "./room-repository.js";
+export { TenantRepository } from "./tenant-repository.js";
+export { RoomTenantsRepository } from "./room-tenants-repository.js";
+export { DashboardRepository } from "./dashboard-repository.js";
+export { VisitorRepository } from "./visitor-repository.js";
+export { TxnRepository } from "./txn-repository.js";
